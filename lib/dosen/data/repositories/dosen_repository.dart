@@ -1,21 +1,22 @@
+import 'package:flutter_application_4/core/network/dio_client.dart';
+import 'package:flutter_application_4/dosen/data/models/dosen_model.dart';
 import 'package:dio/dio.dart';
-import '../models/dosen_model.dart';
 
 class DosenRepository {
-  final Dio _dio = Dio(BaseOptions(
-    baseUrl: 'https://jsonplaceholder.typicode.com',
-    headers: {'Accept': 'application/json'},
-  ));
+  final DioClient _dioClient;
 
-  /// Mendapatkan daftar dosen menggunakan Dio
+  DosenRepository({DioClient? dioClient})
+      : _dioClient = dioClient ?? DioClient();
+
   Future<List<DosenModel>> getDosenList() async {
     try {
-      final response = await _dio.get('/users');
+      final Response response = await _dioClient.dio.get('/users');
       final List<dynamic> data = response.data;
       return data.map((json) => DosenModel.fromJson(json)).toList();
     } on DioException catch (e) {
-      print('Dio Error: ${e.message}');
-      throw Exception('Gagal memuat data dosen: ${e.message}');
+      throw Exception(
+        'Gagal memuat data dosen: ${e.response?.statusCode} - ${e.message}',
+      );
     }
   }
 }

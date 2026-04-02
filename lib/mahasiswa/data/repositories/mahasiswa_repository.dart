@@ -1,36 +1,23 @@
-import 'dart:convert';
+import 'package:flutter_application_4/core/network/dio_client.dart';
+import 'package:flutter_application_4/mahasiswa/data/models/mahasiswa_model.dart';
 import 'package:dio/dio.dart';
-import 'package:http/http.dart' as http;
-import '../models/mahasiswa_model.dart'; // sesuaikan path
 
 class MahasiswaRepository {
-  final Dio _dio = Dio(BaseOptions(
-    baseUrl: 'https://jsonplaceholder.typicode.com',
-    headers: {'Accept': 'application/json'},
-  ));
+  final DioClient _dioClient;
 
-  /// Versi HTTP
-  Future<List<MahasiswaModel>> getMahasiswaListHttp() async {
-    final response = await http.get(
-      Uri.parse('https://jsonplaceholder.typicode.com/comments'),
-      headers: {'Accept': 'application/json'},
-    );
-    if (response.statusCode == 200) {
-      final List<dynamic> data = jsonDecode(response.body);
-      return data.map((json) => MahasiswaModel.fromJson(json)).toList();
-    } else {
-      throw Exception('Gagal memuat data mahasiswa: ${response.statusCode}');
-    }
-  }
+  MahasiswaRepository({DioClient? dioClient})
+      : _dioClient = dioClient ?? DioClient();
 
-  /// Versi Dio
-  Future<List<MahasiswaModel>> getMahasiswaListDio() async {
+  Future<List<MahasiswaModel>> getMahasiswaList() async {
     try {
-      final response = await _dio.get('/comments');
+      final Response response = await _dioClient.dio.get('/users');
       final List<dynamic> data = response.data;
+
       return data.map((json) => MahasiswaModel.fromJson(json)).toList();
     } on DioException catch (e) {
-      throw Exception('Gagal memuat data mahasiswa: ${e.message}');
+      throw Exception(
+        'Gagal memuat data mahasiswa: ${e.response?.statusCode} - ${e.message}',
+      );
     }
   }
 }

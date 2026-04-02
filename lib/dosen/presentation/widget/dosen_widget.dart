@@ -1,142 +1,214 @@
 import 'package:flutter/material.dart';
-import '../../data/models/dosen_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_application_4/dosen/data/models/dosen_model.dart';
+import 'package:flutter_application_4/dosen/presentation/provider/dosen_provider.dart';
 
-class DosenWidget extends StatelessWidget {
-  final DosenModel dosen;
+// helper function di luar class
+String formatDate(String isoString) {
+  if (isoString.isEmpty) return '-';
+  try {
+    final date = DateTime.parse(isoString);
+    return '${date.day}/${date.month}/${date.year} ${date.hour}:${date.minute}';
+  } catch (e) {
+    return isoString;
+  }
+}
 
-  const DosenWidget({super.key, required this.dosen});
+// — Widget: Section data SharedPreferences
+class SavedUserSection extends ConsumerWidget {
+  final AsyncValue<List<Map<String, String>>> savedUsers;
+  final WidgetRef ref;
+
+  const SavedUserSection({required this.savedUsers, required this.ref, super.key});
 
   @override
-  Widget build(BuildContext context) {
-    // Gradient warna berbeda tiap huruf awal nama
-    final List<List<Color>> gradients = [
-      [const Color(0xFF6C63FF), const Color(0xFF48C6EF)],
-      [const Color(0xFFf857a4), const Color(0xFFff5858)],
-      [const Color(0xFF11998e), const Color(0xFF38ef7d)],
-      [const Color(0xFFf7971e), const Color(0xFFffd200)],
-      [const Color(0xFF4776E6), const Color(0xFF8E54E9)],
-    ];
-
-    final colors = gradients[dosen.name.codeUnitAt(0) % gradients.length];
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: colors[0].withOpacity(0.2),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.storage_rounded, size: 16),
+              const SizedBox(width: 6),
+              const Text(
+                'Data Tersimpan di Local Storage',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+              ),
+              const Spacer(),
+              savedUsers.maybeWhen(
+                data: (users) => users.isNotEmpty
+                    ? TextButton.icon(
+                        onPressed: () async {
+                          await ref
+                              .read(dosenNotifierProvider.notifier)
+                              .clearSavedUsers();
+                          ref.invalidate(savedUsersProvider);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Semua data tersimpan dihapus'),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.delete_sweep_outlined,
+                            size: 14, color: Colors.red),
+                        label: const Text(
+                          'Hapus Semua',
+                          style: TextStyle(fontSize: 12, color: Colors.red),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+                orElse: () => const SizedBox.shrink(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          savedUsers.when(
+            loading: () => const LinearProgressIndicator(),
+            error: (_, __) => const Text(
+              'Gagal membaca data tersimpan',
+              style: TextStyle(color: Colors.red, fontSize: 12),
+            ),
+            data: (users) {
+              if (users.isEmpty) {
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline,
+                          size: 16, color: Colors.grey.shade400),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Belum ada data. Tap ikon simpan untuk menyimpan.',
+                        style: TextStyle(
+                            fontSize: 12, color: Colors.grey.shade500),
+                      ),
+                    ],
+                  ),
+                );
+              }
+              return Container(
+                decoration: BoxDecoration(
+                  color: Colors.green.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.green.shade200),
+                ),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: users.length,
+                  separatorBuilder: (_, __) => Divider(
+                    height: 1,
+                    color: Colors.green.shade100,
+                    indent: 12,
+                    endIndent: 12,
+                  ),
+                  itemBuilder: (context, index) {
+                    final user = users[index];
+                    return ListTile(
+                      dense: true,
+                      leading: CircleAvatar(
+                        radius: 14,
+                        backgroundColor: Colors.green.shade100,
+                        child: Text(
+                          '${index + 1}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.green.shade700,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      title: Text(user['username'] ?? '-'),
+                      subtitle: Text(
+                        'ID: ${user['user_id']} • ${formatDate(user['saved_at'] ?? '')}',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.close,
+                            size: 16, color: Colors.red),
+                        onPressed: () async {
+                          await ref
+                              .read(dosenNotifierProvider.notifier)
+                              .removeSavedUser(user['user_id'] ?? '');
+                          ref.invalidate(savedUsersProvider);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('${user['username']} dihapus'),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            // Avatar gradient
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: colors,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Center(
-                child: Text(
-                  dosen.name.substring(0, 1).toUpperCase(),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
+    );
+  }
+}
 
-            const SizedBox(width: 14),
+// — Widget: List dosen dengan tombol save
+class DosenListWithSave extends ConsumerWidget {
+  final List<DosenModel> dosenList;
+  final VoidCallback onRefresh;
 
-            // Info dosen
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Nama
-                  Text(
-                    dosen.name,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF2D2D2D),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  // Username
-                  Row(
-                    children: [
-                      Icon(Icons.account_circle_outlined,
-                          size: 13, color: Colors.grey[500]),
-                      const SizedBox(width: 4),
-                      Text(
-                        '@${dosen.username}',
-                        style: TextStyle(
-                            fontSize: 12, color: Colors.grey[600]),
+  const DosenListWithSave(
+      {required this.dosenList, required this.onRefresh, super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return RefreshIndicator(
+      onRefresh: () async => onRefresh(),
+      child: ListView.builder(
+        itemCount: dosenList.length,
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        itemBuilder: (context, index) {
+          final dosen = dosenList[index];
+          return Card(
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            child: ListTile(
+              leading: CircleAvatar(child: Text('${dosen.id}')),
+              title: Text(dosen.name),
+              subtitle: Text(
+                '${dosen.username} · ${dosen.email}\n${dosen.address.city}',
+              ),
+              isThreeLine: true,
+              trailing: IconButton(
+                icon: const Icon(Icons.save, size: 18),
+                tooltip: 'Simpan user ini',
+                onPressed: () async {
+                  await ref
+                      .read(dosenNotifierProvider.notifier)
+                      .saveSelectedDosen(dosen);
+                  ref.invalidate(savedUsersProvider);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                            '${dosen.username} berhasil disimpan ke local storage'),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  // Email
-                  Row(
-                    children: [
-                      Icon(Icons.email_outlined,
-                          size: 13, color: Colors.grey[500]),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          dosen.email,
-                          style: TextStyle(
-                              fontSize: 12, color: Colors.grey[600]),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  // Alamat
-                  Row(
-                    children: [
-                      Icon(Icons.location_on_outlined,
-                          size: 13, color: Colors.grey[500]),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          '${dosen.address.street}, ${dosen.address.city}',
-                          style: TextStyle(
-                              fontSize: 12, color: Colors.grey[600]),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                    );
+                  }
+                },
               ),
             ),
-
-            // Arrow icon
-            Icon(Icons.arrow_forward_ios_rounded,
-                size: 14, color: colors[0]),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

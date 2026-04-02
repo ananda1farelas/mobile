@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/mahasiswa_model.dart';
+import '../provider/mahasiswa_provider.dart';
 
-class MahasiswaWidget extends StatelessWidget {
+class MahasiswaWidget extends ConsumerWidget {
   final MahasiswaModel mahasiswa;
 
   const MahasiswaWidget({super.key, required this.mahasiswa});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final List<List<Color>> gradients = [
       [const Color(0xFF11998e), const Color(0xFF38ef7d)],
       [const Color(0xFF4776E6), const Color(0xFF8E54E9)],
@@ -35,7 +37,7 @@ class MahasiswaWidget extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            // Avatar gradient dengan ID
+            // Avatar
             Container(
               width: 52,
               height: 52,
@@ -61,12 +63,11 @@ class MahasiswaWidget extends StatelessWidget {
 
             const SizedBox(width: 14),
 
-            // Info mahasiswa
+            // Info
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Nama
                   Text(
                     mahasiswa.name,
                     style: const TextStyle(
@@ -78,17 +79,15 @@ class MahasiswaWidget extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
-                  // Email
                   Row(
                     children: [
                       Icon(Icons.email_outlined,
-                          size: 13, color: Colors.grey[500]),
+                          size: 13, color: Colors.grey),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           mahasiswa.email,
-                          style: TextStyle(
-                              fontSize: 12, color: Colors.grey[600]),
+                          style: const TextStyle(fontSize: 12),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -99,21 +98,20 @@ class MahasiswaWidget extends StatelessWidget {
               ),
             ),
 
-            // Badge ID
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: colors),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                '#${mahasiswa.id}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+            // 🔥 BUTTON SAVE
+            IconButton(
+              icon: const Icon(Icons.bookmark_add),
+              onPressed: () {
+                ref
+                    .read(mahasiswaNotifierProvider.notifier)
+                    .saveSelectedMahasiswa(mahasiswa);
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text("Mahasiswa disimpan"),
+                  ),
+                );
+              },
             ),
           ],
         ),

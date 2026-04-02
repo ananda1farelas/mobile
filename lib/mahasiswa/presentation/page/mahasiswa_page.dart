@@ -1,46 +1,43 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../provider/mahasiswa_provider.dart';
 import '../widget/mahasiswa_widget.dart';
 
-class MahasiswaPage extends StatefulWidget {
+class MahasiswaPage extends ConsumerStatefulWidget {
   const MahasiswaPage({super.key});
 
   @override
-  State<MahasiswaPage> createState() => _MahasiswaPageState();
+  ConsumerState<MahasiswaPage> createState() => _MahasiswaPageState();
 }
 
-class _MahasiswaPageState extends State<MahasiswaPage> {
+class _MahasiswaPageState extends ConsumerState<MahasiswaPage> {
 
   @override
   void initState() {
     super.initState();
-    Future.microtask(() =>
-      Provider.of<MahasiswaProvider>(context, listen: false).getData()
-    );
+    Future.microtask(() {
+      ref.read(mahasiswaNotifierProvider.notifier).loadMahasiswaList();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final provider = Provider.of<MahasiswaProvider>(context);
+    final state = ref.watch(mahasiswaNotifierProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text("Data Mahasiswa"),
       ),
-      body: Builder(
-        builder: (_) {
-          if (provider.isLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (provider.errorMessage != null) {
-            return Center(child: Text("Error: ${provider.errorMessage}"));
-          }
+      body: state.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, stack) => Center(child: Text("Error: $err")),
+        data: (mahasiswaList) {
           return ListView.builder(
-            itemCount: provider.mahasiswaList.length,
+            itemCount: mahasiswaList.length,
             itemBuilder: (context, index) {
-              final mahasiswa = provider.mahasiswaList[index];
-              return MahasiswaWidget(mahasiswa: mahasiswa);
+              return MahasiswaWidget(
+                mahasiswa: mahasiswaList[index],
+              );
             },
           );
         },
